@@ -1,0 +1,1407 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Santuário nas Nuvens — Galeria Virtual 3D</title>
+
+  <!-- Google Fonts: Alice (Títulos) & Barriecito (Corpo de texto) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Alice&family=Barriecito&display=swap" rel="stylesheet" />
+
+  <!-- A-Frame 1.6.0 & Tailwind CSS -->
+  <script src="https://aframe.io/releases/1.6.0/aframe.min.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Barriecito', cursive, sans-serif;
+    }
+
+    h1, h2, h3, h4, .font-heading {
+      font-family: 'Alice', serif;
+    }
+
+    .font-body {
+      font-family: 'Barriecito', cursive, sans-serif;
+    }
+
+    /* Glassmorphic Sanctuary HUD */
+    .sanctuary-glass {
+      background: rgba(15, 45, 76, 0.62);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 246, 232, 0.25);
+      box-shadow: 0 12px 36px rgba(9, 26, 46, 0.45);
+    }
+
+    .nav-pill {
+      background: rgba(24, 75, 120, 0.65);
+      border: 1px solid rgba(255, 246, 232, 0.3);
+      transition: all 0.22s ease;
+    }
+
+    .nav-pill:hover {
+      background: rgba(169, 147, 255, 0.32);
+      border-color: rgba(255, 246, 232, 0.75);
+      transform: translateY(-1px);
+    }
+
+    /* Overlay Modal Styling */
+    #chapel-overlay-modal {
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      transition: opacity 0.28s ease, visibility 0.28s ease;
+    }
+
+    #fullscreen-image-lightbox {
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+    }
+  </style>
+</head>
+<body class="bg-[#184b78] text-[#fff6e8]">
+
+  <!-- Floating HUD Header -->
+  <header class="pointer-events-none fixed top-0 left-0 right-0 z-30 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 p-4 sm:p-6">
+    <div class="sanctuary-glass pointer-events-auto rounded-2xl px-4 py-3 max-w-md">
+      <div class="flex items-center gap-2.5">
+        <span class="inline-block h-2.5 w-2.5 rounded-full bg-[#A993FF] shadow-[0_0_12px_#A993FF]"></span>
+        <span class="text-xs uppercase tracking-widest text-[#d8e8ff]/85">Exposição Celeste em 3D</span>
+      </div>
+      <h1 class="font-heading text-xl sm:text-2xl text-[#fff6e8] tracking-wide mt-0.5">
+        Santuário nas Nuvens
+      </h1>
+      <p class="text-xs sm:text-sm text-[#d8e8ff]/90 mt-1">
+        Arraste para olhar ao redor • WASD ou Setas para caminhar • Clique em uma capela para contemplar a obra
+      </p>
+    </div>
+
+    <!-- Quick Teleport Bar -->
+    <nav aria-label="Navegação entre capelas" class="sanctuary-glass pointer-events-auto flex flex-wrap items-center gap-1.5 rounded-2xl p-2">
+      <button
+        onclick="teleportToCenter()"
+        class="nav-pill rounded-xl px-3 py-1.5 text-xs sm:text-sm text-[#fff6e8] cursor-pointer"
+      >
+        ✦ Salão Central
+      </button>
+      <button onclick="teleportToChapel(0)" class="nav-pill rounded-xl px-2.5 py-1.5 text-xs sm:text-sm text-[#fff6e8] cursor-pointer">1ª Capela</button>
+      <button onclick="teleportToChapel(1)" class="nav-pill rounded-xl px-2.5 py-1.5 text-xs sm:text-sm text-[#fff6e8] cursor-pointer">2ª Capela</button>
+      <button onclick="teleportToChapel(2)" class="nav-pill rounded-xl px-2.5 py-1.5 text-xs sm:text-sm text-[#fff6e8] cursor-pointer">3ª Capela</button>
+      <button onclick="teleportToChapel(3)" class="nav-pill rounded-xl px-2.5 py-1.5 text-xs sm:text-sm text-[#fff6e8] cursor-pointer">4ª Capela</button>
+      <button onclick="teleportToChapel(4)" class="nav-pill rounded-xl px-2.5 py-1.5 text-xs sm:text-sm text-[#fff6e8] cursor-pointer">5ª Capela</button>
+      <button onclick="teleportToChapel(5)" class="nav-pill rounded-xl px-2.5 py-1.5 text-xs sm:text-sm text-[#fff6e8] cursor-pointer">6ª Capela</button>
+    </nav>
+  </header>
+
+  <!-- Hover Prompt Pill -->
+  <div
+    id="hover-prompt"
+    class="pointer-events-none fixed bottom-6 left-1/2 z-30 -translate-x-1/2 opacity-0 transition-opacity duration-200"
+  >
+    <div class="sanctuary-glass rounded-full px-5 py-2.5 text-center shadow-xl">
+      <span id="hover-prompt-text" class="text-sm sm:text-base text-[#fff6e8]">
+        Clique para abrir a capela
+      </span>
+    </div>
+  </div>
+
+  <!-- Interactive Chapel Overlay Modal (Opens when clicking any Chapel) -->
+  <div
+    id="chapel-overlay-modal"
+    class="fixed inset-0 z-50 hidden items-center justify-center bg-[#091c30]/80 p-3 sm:p-6"
+    onclick="if(event.target === this) closeChapelOverlay()"
+  >
+    <div class="relative w-full max-w-4xl max-h-[92vh] overflow-y-auto rounded-3xl border border-[#fff6e8]/30 bg-gradient-to-br from-[#143d63]/95 via-[#184b78]/95 to-[#26235c]/95 p-5 sm:p-8 shadow-2xl text-[#fff6e8]">
+      <!-- Top Header -->
+      <div class="flex items-start justify-between gap-4 border-b border-[#fff6e8]/15 pb-4">
+        <div>
+          <span id="modal-chapel-badge" class="inline-block rounded-full border border-[#A993FF]/45 bg-[#A993FF]/20 px-3 py-1 text-xs uppercase tracking-widest text-[#e6deff]">
+            1ª Capela — Altar Norte
+          </span>
+          <h2 id="modal-art-title" class="font-heading mt-2 text-2xl sm:text-4xl font-normal tracking-wide text-[#fff6e8]">
+            PURIFICAÇÃO
+          </h2>
+          <p id="modal-art-subtitle" class="mt-1 text-sm sm:text-base text-[#d8e8ff]/85">
+            Ilustração manual e edição de imagem por programas digitais
+          </p>
+        </div>
+        <button
+          onclick="closeChapelOverlay()"
+          aria-label="Fechar janela"
+          class="rounded-full border border-[#fff6e8]/30 bg-[#0d2742]/70 px-3.5 py-2 text-sm text-[#fff6e8] transition hover:bg-[#A993FF]/35 hover:border-[#fff6e8]/70 cursor-pointer"
+        >
+          ✕ Fechar
+        </button>
+      </div>
+
+      <!-- Main Content Grid: Artwork Preview + Description -->
+      <div class="mt-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <!-- Left Column: Artwork Preview & Full Image Button -->
+        <div class="lg:col-span-6 flex flex-col gap-3">
+          <div class="group relative overflow-hidden rounded-2xl border-2 border-[#fff6e8]/45 bg-[#071320] shadow-xl">
+            <img
+              id="modal-art-img"
+              src=""
+              alt="Prévia da Obra"
+              referrerpolicy="no-referrer"
+              class="w-full h-64 sm:h-80 object-cover transition duration-500 group-hover:scale-[1.03] cursor-pointer"
+              onclick="openFullImageLightbox()"
+            />
+            <div class="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#071320]/65 via-transparent to-transparent"></div>
+            <span class="pointer-events-none absolute bottom-3 left-3 rounded-full bg-[#091c30]/80 border border-[#fff6e8]/25 px-3 py-1 text-xs text-[#fff6e8]/90">
+              Prévia da Obra na Capela
+            </span>
+          </div>
+
+          <!-- Action Buttons -->
+          <div class="flex flex-wrap gap-2.5">
+            <button
+              onclick="openFullImageLightbox()"
+              class="flex-1 min-w-[190px] rounded-2xl border border-[#fff6e8]/50 bg-gradient-to-r from-[#267ab3] to-[#6e56cf] px-4 py-3 text-center text-sm sm:text-base text-[#fff6e8] shadow-lg transition hover:brightness-110 active:scale-[0.99] cursor-pointer"
+            >
+              🔍 Ver Imagem Completa
+            </button>
+            <a
+              id="modal-drive-link"
+              href="https://drive.google.com/file/d/1BDWehlEvFYhXgpUoJ07t8ot1ZrdZM-Fd/view?usp=drive_link"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="hidden rounded-2xl border border-[#fff6e8]/35 bg-[#143d63]/85 px-4 py-3 text-xs sm:text-sm text-[#fff6e8] transition hover:bg-[#A993FF]/35"
+            >
+              ↗ Abrir no Drive
+            </a>
+            <button
+              id="modal-upload-btn"
+              onclick="triggerPurificacaoFilePicker()"
+              class="hidden rounded-2xl border border-[#fff6e8]/30 bg-[#0d2742]/80 px-4 py-3 text-xs sm:text-sm text-[#fff6e8]/90 transition hover:bg-[#A993FF]/30 cursor-pointer"
+              title="Carregar arquivo local para atualizar a imagem desta capela"
+            >
+              🖼️ Substituir Imagem
+            </button>
+          </div>
+        </div>
+
+        <!-- Right Column: Curatorial Description -->
+        <div class="lg:col-span-6 flex flex-col justify-between rounded-2xl border border-[#fff6e8]/20 bg-[#0a2138]/65 p-5 sm:p-6">
+          <div>
+            <h3 class="font-heading text-lg sm:text-xl text-[#d6caff] border-b border-[#fff6e8]/15 pb-2">
+              Sobre a Obra
+            </h3>
+            <p id="modal-art-description" class="mt-4 text-base sm:text-lg leading-relaxed text-[#fff6e8]/95 whitespace-pre-line"></p>
+          </div>
+
+          <div class="mt-6 pt-4 border-t border-[#fff6e8]/15 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm text-[#c7dcff]/80">
+            <span id="modal-art-technique">Técnica: Ilustração manual e edição digital</span>
+            <span id="modal-art-year">Ano: 2026</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Full-Screen Lightbox for Complete Artwork View -->
+  <div
+    id="fullscreen-image-lightbox"
+    class="fixed inset-0 z-[60] hidden flex-col items-center justify-center bg-[#050d17]/95 p-3 sm:p-6"
+    onclick="if(event.target === this) closeFullImageLightbox()"
+  >
+    <div class="w-full max-w-6xl flex items-center justify-between pb-3 text-[#fff6e8]">
+      <div>
+        <h3 id="fullscreen-art-title" class="font-heading text-xl sm:text-2xl text-[#fff6e8]">PURIFICAÇÃO</h3>
+        <p class="text-xs sm:text-sm text-[#c7dcff]/75">Visualização completa da obra em alta definição</p>
+      </div>
+      <button
+        onclick="closeFullImageLightbox()"
+        class="rounded-full border border-[#fff6e8]/40 bg-[#143d63]/85 px-4 py-2 text-sm text-[#fff6e8] transition hover:bg-[#A993FF]/40 cursor-pointer"
+      >
+        ✕ Voltar à Capela
+      </button>
+    </div>
+
+    <div class="relative flex max-h-[82vh] max-w-full items-center justify-center overflow-hidden rounded-2xl border border-[#fff6e8]/30 bg-black/70 p-2 shadow-2xl">
+      <img
+        id="fullscreen-art-img"
+        src=""
+        alt="Obra Completa"
+        referrerpolicy="no-referrer"
+        class="max-h-[78vh] w-auto max-w-full rounded-xl object-contain"
+      />
+    </div>
+  </div>
+
+  <!-- 3D A-Frame Virtual Environment -->
+  <a-scene
+    id="sanctuary-scene"
+    fog="type: exponential; color: #2b7bc0; density: 0.014"
+    renderer="antialias: true; colorManagement: true; physicallyCorrectLights: true"
+    cursor="rayOrigin: mouse; fuse: false"
+    raycaster="objects: .clickable"
+    vr-mode-ui="enabled: false"
+  >
+    <a-assets id="gallery-assets" timeout="15000"></a-assets>
+
+    <!-- Melancholic Cerulean (#267ab3) & Warm Comforting Lavender (#A993FF) Lighting -->
+    <a-entity light="type: ambient; color: #A993FF; intensity: 0.92"></a-entity>
+    <a-entity light="type: hemisphere; color: #b9dfff; groundColor: #267ab3; intensity: 0.85"></a-entity>
+    <a-entity light="type: directional; color: #fff6e8; intensity: 0.95" position="12 24 10"></a-entity>
+    <a-entity light="type: point; color: #A993FF; intensity: 2.2; distance: 34; decay: 1.5" position="0 7.5 0"></a-entity>
+    <a-entity light="type: point; color: #267ab3; intensity: 1.8; distance: 45; decay: 1.4" position="0 2.2 0"></a-entity>
+
+    <!-- 360° Stippled Cerulean Cloudscape Sky Dome -->
+    <a-sky id="cloud-sky" radius="140" rotation="0 -90 0"></a-sky>
+
+    <!-- Principal Gallery Floor with Stone-Grain Texture -->
+    <a-entity id="principal-hall">
+      <a-cylinder
+        id="main-stone-floor"
+        position="0 -0.15 0"
+        radius="19"
+        height="0.3"
+        segments-radial="64"
+        material="roughness: 0.65; metalness: 0.06; repeat: 3 3"
+      ></a-cylinder>
+
+      <!-- Raised Central Sanctuary Dais -->
+      <a-cylinder
+        id="inner-sanctum-dais"
+        position="0 -0.02 0"
+        radius="5.4"
+        height="0.08"
+        segments-radial="64"
+        material="roughness: 0.58; metalness: 0.08; repeat: 2 2"
+      ></a-cylinder>
+
+      <!-- Outer Ivory Rim Trim -->
+      <a-torus
+        position="0 0.02 0"
+        rotation="90 0 0"
+        radius="18.85"
+        radius-tubular="0.14"
+        segments-tubular="72"
+        material="color: #fff6e8; roughness: 0.45"
+      ></a-torus>
+
+      <!-- Inner Lavender-Ivory Ring Trim -->
+      <a-torus
+        position="0 0.03 0"
+        rotation="90 0 0"
+        radius="5.42"
+        radius-tubular="0.06"
+        segments-tubular="64"
+        material="color: #d6caff; emissive: #A993FF; emissiveIntensity: 0.35; roughness: 0.4"
+      ></a-torus>
+    </a-entity>
+
+    <!-- Ground-Level Fog & Drifting Mist Layers -->
+    <a-entity id="ground-mist-group">
+      <a-plane
+        id="ground-mist-plane-1"
+        position="0 0.09 0"
+        rotation="-90 0 0"
+        width="64"
+        height="64"
+        material="transparent: true; opacity: 0.68; depthWrite: false; side: double"
+        animation="property: rotation; to: -90 360 0; dur: 190000; easing: linear; loop: true"
+      ></a-plane>
+      <a-plane
+        id="ground-mist-plane-2"
+        position="0 0.24 0"
+        rotation="-90 45 0"
+        width="54"
+        height="54"
+        material="transparent: true; opacity: 0.42; depthWrite: false; side: double"
+        animation="property: rotation; to: -90 -315 0; dur: 150000; easing: linear; loop: true"
+      ></a-plane>
+    </a-entity>
+
+    <!-- Circulating Cloud Rings Around the Main Gallery -->
+    <a-entity
+      id="circulating-clouds-inner"
+      animation="property: rotation; to: 0 360 0; dur: 135000; easing: linear; loop: true"
+    ></a-entity>
+
+    <a-entity
+      id="circulating-clouds-outer"
+      animation="property: rotation; to: 0 -360 0; dur: 210000; easing: linear; loop: true"
+    ></a-entity>
+
+    <!-- 6 Circular Retable Chapels Container -->
+    <a-entity id="chapels-container"></a-entity>
+
+    <!-- Visitor Camera Rig -->
+    <a-entity id="camera-rig" position="0 0 0" rotation="0 0 0">
+      <a-camera
+        id="visitor-camera"
+        position="0 1.72 0"
+        look-controls="pointerLockEnabled: false"
+        wasd-controls="acceleration: 26"
+      ></a-camera>
+    </a-entity>
+  </a-scene>
+
+  <script>
+    // =========================================================================
+    // 1. DADOS DAS 6 OBRAS E CAPELAS (PORTUGUÊS BRASILEIRO)
+    // =========================================================================
+    const ARTWORKS = [
+      {
+        id: 0,
+        chapelLabel: "1ª Capela — Altar Norte",
+        title: "PURIFICAÇÃO",
+        technique: "Ilustração manual e edição de imagem por programas digitais",
+        year: "2026",
+        driveUrl: "https://drive.google.com/file/d/1BDWehlEvFYhXgpUoJ07t8ot1ZrdZM-Fd/view?usp=drive_link",
+        externalImageCandidates: [
+          "https://lh3.googleusercontent.com/d/1BDWehlEvFYhXgpUoJ07t8ot1ZrdZM-Fd=s2048",
+          "https://drive.google.com/thumbnail?id=1BDWehlEvFYhXgpUoJ07t8ot1ZrdZM-Fd&sz=w2000",
+          "https://drive.google.com/uc?export=view&id=1BDWehlEvFYhXgpUoJ07t8ot1ZrdZM-Fd"
+        ],
+        description:
+          "A obra PURIFICAÇÃO representa uma luta interna entre a tentação, a consciência e a vontade de mudar tendo o contraste entre o vermelho e o azul traz essa sensação de conflito, mostrando dois lados que parecem estar em constante disputa. \nA ideia é representar que a purificação não acontece simplesmente evitando os próprios conflitos, mas enfrentando aquilo que existe dentro de nós. Obra composta por Ilustração manual e edição de imagem por programas digitais.",
+        palette: ["#ff1e27", "#1e4cff", "#070913", "#a832ff"],
+        customUploadedUrl: null
+      },
+      {
+        id: 1,
+        chapelLabel: "2ª Capela — Altar Nordeste",
+        title: "SANCTUS",
+        technique: "Colagem digital, textura de frotagem e edição no Photoshop",
+        year: "2026",
+        driveUrl: "https://drive.google.com/file/d/1HxUBQ08L_mjZdiEHldSflsgA-rXB1k6b/view?usp=drive_link",
+        externalImageCandidates: [
+          "https://lh3.googleusercontent.com/d/1HxUBQ08L_mjZdiEHldSflsgA-rXB1k6b=s2048",
+          "https://drive.google.com/thumbnail?id=1HxUBQ08L_mjZdiEHldSflsgA-rXB1k6b&sz=w2000",
+          "https://drive.google.com/uc?export=view&id=1HxUBQ08L_mjZdiEHldSflsgA-rXB1k6b"
+        ],
+        description:
+          "A Obra Sanctus representa quando percebemos o que há uma luz em meio ao caos de nosso dia a dia.  A  Frase em latim \"AEQUUM EST ID, QUOD MAGNI PRETT EST, MAGNO PRETIO CONSTARE.\" significa que \"É justo que aquilo que tem grande valor custe um grande preço\". O quis muito sobre o que escolhemos como ideal e de como escolher o bem sobrenatural, muita das fezes é visto como desnecessário.\nTécnica: Colagem digital, textura de frotagem e edição no Photoshop.",
+        palette: ["#267ab3", "#A993FF", "#fff6e8", "#1a3b6e"],
+        customUploadedUrl: null
+      },
+      {
+        id: 2,
+        chapelLabel: "3ª Capela — Altar Sudeste",
+        title: "ECO DAS MARÉS CELESTES",
+        technique: "Aquarela digital e pigmentos minerais",
+        year: "2025",
+        description:
+          "Ondas etéreas de nuvens prateadas refletem a luz melancólica das alturas, evocando memórias distantes que retornam suavemente como a maré sob o céu crepuscular.",
+        palette: ["#3a8fd4", "#b8a6ff", "#f5f0ff", "#16355c"],
+        customUploadedUrl: null
+      },
+      {
+        id: 3,
+        chapelLabel: "4ª Capela — Altar Sul",
+        title: "VIGÍLIA SILENCIOSA",
+        technique: "Têmpera e pastel seco sobre tela",
+        year: "2026",
+        description:
+          "Uma lanterna solitária irradia calor lilás em meio à vastidão azulada, simbolizando a esperança íntima que permanece acesa mesmo nos períodos de introspecção profunda.",
+        palette: ["#A993FF", "#267ab3", "#ffdfb8", "#12294a"],
+        customUploadedUrl: null
+      },
+      {
+        id: 4,
+        chapelLabel: "5ª Capela — Altar Sudoeste",
+        title: "JARDIM DE NÉVOA E LUZ",
+        technique: "Pintura acrílica e veladuras translúcidas",
+        year: "2025",
+        description:
+          "Formas orgânicas flutuam em equilíbrio delicado entre sombras frias e clarões acolhedores, celebrando o encontro entre a vulnerabilidade humana e o acolhimento espiritual.",
+        palette: ["#4da1e0", "#c4b5ff", "#fff6e8", "#1e4473"],
+        customUploadedUrl: null
+      },
+      {
+        id: 5,
+        chapelLabel: "6ª Capela — Altar Noroeste",
+        title: "HORIZONTE DO REENCONTRO",
+        technique: "Técnica mista sobre linho cru",
+        year: "2026",
+        description:
+          "No ponto onde o azul profundo encontra a luz suave do amanhecer, a composição convida o visitante a respirar fundo e reconhecer a beleza silenciosa de sua própria jornada.",
+        palette: ["#267ab3", "#9b82ff", "#ffe9d6", "#153054"],
+        customUploadedUrl: null
+      }
+    ];
+
+    let currentActiveArtwork = ARTWORKS[0];
+    const CHAPEL_RADIUS = 13.5;
+
+    // =========================================================================
+    // 2. GERADORES DE TEXTURAS PROCEDURAIS (NUVENS, PISO GRANULADO E OBRAS)
+    // =========================================================================
+
+    // Textura do céu 360° inspirada na referência azul com nuvens granuladas e bordas luminosas
+    function generateCloudscapeSkyTexture() {
+      const canvas = document.createElement("canvas");
+      canvas.width = 2048;
+      canvas.height = 1024;
+      const ctx = canvas.getContext("2d");
+
+      // Gradiente atmosférico cerúleo (#267ab3) e lavanda suave
+      const bgGrad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+      bgGrad.addColorStop(0, "#1d6396");
+      bgGrad.addColorStop(0.45, "#267ab3");
+      bgGrad.addColorStop(0.8, "#4b93cb");
+      bgGrad.addColorStop(1, "#7b9be0");
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // Função para desenhar bancos de nuvens estilizadas com brilho creme e base plana
+      function drawStylizedCloud(cx, cy, scale) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.scale(scale, scale);
+
+        const puffs = [
+          { x: -110, y: 10, r: 58 },
+          { x: -55, y: -22, r: 78 },
+          { x: 18, y: -34, r: 92 },
+          { x: 92, y: -12, r: 72 },
+          { x: 145, y: 16, r: 52 }
+        ];
+
+        // Aura externa luminosa (#fff6e8)
+        puffs.forEach((p) => {
+          const glow = ctx.createRadialGradient(p.x, p.y - 8, p.r * 0.2, p.x, p.y, p.r * 1.18);
+          glow.addColorStop(0, "rgba(255, 250, 235, 0.95)");
+          glow.addColorStop(0.62, "rgba(179, 218, 250, 0.72)");
+          glow.addColorStop(1, "rgba(38, 122, 179, 0)");
+          ctx.fillStyle = glow;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r * 1.18, 0, Math.PI * 2);
+          ctx.fill();
+        });
+
+        // Faixas horizontais características da referência
+        ctx.fillStyle = "rgba(255, 248, 232, 0.65)";
+        ctx.beginPath();
+        ctx.roundRect(-165, 24, 340, 14, 7);
+        ctx.fill();
+
+        ctx.fillStyle = "rgba(31, 98, 150, 0.45)";
+        ctx.beginPath();
+        ctx.roundRect(-120, 38, 245, 10, 5);
+        ctx.fill();
+
+        ctx.restore();
+      }
+
+      const cloudPositions = [
+        [220, 240, 1.1], [640, 190, 0.9], [1080, 270, 1.25], [1540, 210, 1.05], [1900, 250, 0.95],
+        [140, 460, 1.3], [520, 420, 1.15], [920, 480, 1.0], [1360, 430, 1.35], [1780, 470, 1.15],
+        [340, 660, 1.2], [780, 640, 1.1], [1220, 670, 1.25], [1660, 640, 1.0]
+      ];
+      cloudPositions.forEach(([x, y, s]) => drawStylizedCloud(x, y, s));
+
+      // Granulação airbrush sutil em todo o céu
+      for (let i = 0; i < 28000; i++) {
+        const gx = Math.random() * canvas.width;
+        const gy = Math.random() * canvas.height;
+        ctx.fillStyle = i % 2 === 0 ? "rgba(255, 248, 235, 0.08)" : "rgba(18, 62, 102, 0.08)";
+        ctx.fillRect(gx, gy, 2, 2);
+      }
+
+      // Pequenos brilhos estelares
+      for (let s = 0; s < 48; s++) {
+        const sx = Math.random() * canvas.width;
+        const sy = 60 + Math.random() * 520;
+        const sr = 2 + Math.random() * 3.5;
+        ctx.fillStyle = "rgba(255, 250, 235, 0.85)";
+        ctx.beginPath();
+        ctx.moveTo(sx, sy - sr * 2);
+        ctx.lineTo(sx + sr * 0.6, sy - sr * 0.6);
+        ctx.lineTo(sx + sr * 2, sy);
+        ctx.lineTo(sx + sr * 0.6, sy + sr * 0.6);
+        ctx.lineTo(sx, sy + sr * 2);
+        ctx.lineTo(sx - sr * 0.6, sy + sr * 0.6);
+        ctx.lineTo(sx - sr * 2, sy);
+        ctx.lineTo(sx - sr * 0.6, sy - sr * 0.6);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      return canvas.toDataURL("image/png");
+    }
+
+    // Textura granulada para as nuvens 3D que circulam o salão
+    function generate3DCloudSurfaceTexture() {
+      const canvas = document.createElement("canvas");
+      canvas.width = 512;
+      canvas.height = 512;
+      const ctx = canvas.getContext("2d");
+
+      const grad = ctx.createLinearGradient(0, 0, 0, 512);
+      grad.addColorStop(0, "#fff9ec");
+      grad.addColorStop(0.55, "#b7dcfa");
+      grad.addColorStop(1, "#3386c4");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 512, 512);
+
+      // Textura pontilhada / stipple
+      for (let i = 0; i < 16000; i++) {
+        const x = Math.random() * 512;
+        const y = Math.random() * 512;
+        ctx.fillStyle = Math.random() > 0.45 ? "rgba(255, 252, 242, 0.18)" : "rgba(38, 122, 179, 0.16)";
+        ctx.fillRect(x, y, 2, 2);
+      }
+
+      return canvas.toDataURL("image/png");
+    }
+
+    // Textura de névoa suave ao nível do chão
+    function generateMistTexture() {
+      const canvas = document.createElement("canvas");
+      canvas.width = 1024;
+      canvas.height = 1024;
+      const ctx = canvas.getContext("2d");
+
+      ctx.clearRect(0, 0, 1024, 1024);
+
+      const radial = ctx.createRadialGradient(512, 512, 110, 512, 512, 500);
+      radial.addColorStop(0, "rgba(218, 236, 255, 0.08)");
+      radial.addColorStop(0.42, "rgba(186, 214, 252, 0.45)");
+      radial.addColorStop(0.75, "rgba(169, 147, 255, 0.55)");
+      radial.addColorStop(1, "rgba(38, 122, 179, 0)");
+      ctx.fillStyle = radial;
+      ctx.fillRect(0, 0, 1024, 1024);
+
+      for (let i = 0; i < 65; i++) {
+        const angle = (i / 65) * Math.PI * 2;
+        const dist = 180 + Math.random() * 290;
+        const px = 512 + Math.cos(angle) * dist;
+        const py = 512 + Math.sin(angle) * dist;
+        const pr = 55 + Math.random() * 95;
+
+        const puff = ctx.createRadialGradient(px, py, 5, px, py, pr);
+        puff.addColorStop(0, "rgba(255, 246, 232, 0.35)");
+        puff.addColorStop(0.6, "rgba(169, 147, 255, 0.2)");
+        puff.addColorStop(1, "rgba(38, 122, 179, 0)");
+        ctx.fillStyle = puff;
+        ctx.beginPath();
+        ctx.arc(px, py, pr, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      return canvas.toDataURL("image/png");
+    }
+
+    // Textura granulada do piso do salão principal
+    function generateFloorTexture() {
+      const canvas = document.createElement("canvas");
+      canvas.width = 1024;
+      canvas.height = 1024;
+      const ctx = canvas.getContext("2d");
+
+      // Base mineral em azul-ardósia suave e marfim frio
+      const baseGrad = ctx.createRadialGradient(512, 512, 40, 512, 512, 680);
+      baseGrad.addColorStop(0, "#386896");
+      baseGrad.addColorStop(0.55, "#274e75");
+      baseGrad.addColorStop(1, "#1b3857");
+      ctx.fillStyle = baseGrad;
+      ctx.fillRect(0, 0, 1024, 1024);
+
+      // Anéis arquitetônicos sutis
+      ctx.strokeStyle = "rgba(255, 246, 232, 0.16)";
+      ctx.lineWidth = 3;
+      [140, 280, 420, 490].forEach((r) => {
+        ctx.beginPath();
+        ctx.arc(512, 512, r, 0, Math.PI * 2);
+        ctx.stroke();
+      });
+
+      // Linhas radiais de lajotas de pedra
+      for (let a = 0; a < 12; a++) {
+        const theta = (a / 12) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.moveTo(512 + Math.cos(theta) * 140, 512 + Math.sin(theta) * 140);
+        ctx.lineTo(512 + Math.cos(theta) * 512, 512 + Math.sin(theta) * 512);
+        ctx.stroke();
+      }
+
+      // Camada intensa de grão mineral (speckle & noise)
+      for (let i = 0; i < 85000; i++) {
+        const x = Math.random() * 1024;
+        const y = Math.random() * 1024;
+        const r = Math.random();
+        if (r < 0.36) {
+          ctx.fillStyle = "rgba(255, 246, 232, 0.13)";
+        } else if (r < 0.72) {
+          ctx.fillStyle = "rgba(12, 27, 46, 0.22)";
+        } else {
+          ctx.fillStyle = "rgba(169, 147, 255, 0.14)";
+        }
+        ctx.fillRect(x, y, 2, 2);
+      }
+
+      return canvas.toDataURL("image/png");
+    }
+
+    // Textura marfim esculpida (#fff6e8) para a arquitetura das capelas
+    function generateCarvedIvoryTexture() {
+      const canvas = document.createElement("canvas");
+      canvas.width = 512;
+      canvas.height = 512;
+      const ctx = canvas.getContext("2d");
+
+      ctx.fillStyle = "#fff6e8";
+      ctx.fillRect(0, 0, 512, 512);
+
+      // Relevo barroco sutil e granulação fina
+      for (let y = 0; y < 512; y += 16) {
+        ctx.fillStyle = y % 32 === 0 ? "rgba(222, 204, 178, 0.22)" : "rgba(255, 255, 255, 0.35)";
+        ctx.fillRect(0, y, 512, 4);
+      }
+
+      for (let i = 0; i < 12000; i++) {
+        const x = Math.random() * 512;
+        const y = Math.random() * 512;
+        ctx.fillStyle = Math.random() > 0.5 ? "rgba(214, 194, 168, 0.16)" : "rgba(255, 255, 255, 0.22)";
+        ctx.fillRect(x, y, 2, 2);
+      }
+
+      return canvas.toDataURL("image/png");
+    }
+
+    // Gera a pintura procedural de cada obra (incluindo fallback ilustrado para PURIFICAÇÃO)
+    function generateArtworkPainting(art) {
+      const canvas = document.createElement("canvas");
+      canvas.width = 1024;
+      canvas.height = 1024;
+      const ctx = canvas.getContext("2d");
+
+      if (art.id === 0) {
+        // Fundo escuro profundo
+        ctx.fillStyle = "#060811";
+        ctx.fillRect(0, 0, 1024, 1024);
+
+        // Lado esquerdo: fogo vermelho (tentação e conflito)
+        const redGlow = ctx.createRadialGradient(270, 560, 40, 290, 540, 470);
+        redGlow.addColorStop(0, "rgba(255, 38, 38, 0.95)");
+        redGlow.addColorStop(0.5, "rgba(195, 14, 24, 0.65)");
+        redGlow.addColorStop(1, "rgba(6, 8, 17, 0)");
+        ctx.fillStyle = redGlow;
+        ctx.fillRect(0, 0, 720, 1024);
+
+        for (let i = 0; i < 18; i++) {
+          ctx.beginPath();
+          const startX = 60 + i * 24;
+          ctx.moveTo(startX, 1024);
+          ctx.bezierCurveTo(
+            startX - 45, 740 - (i % 4) * 50,
+            startX + 55, 430 - (i % 3) * 60,
+            startX - 20, 140 + (i % 5) * 45
+          );
+          ctx.strokeStyle = i % 2 === 0 ? "rgba(255, 72, 58, 0.42)" : "rgba(255, 165, 90, 0.24)";
+          ctx.lineWidth = 3 + (i % 4);
+          ctx.stroke();
+        }
+
+        // Lado direito: azul cobalto (consciência e vontade de mudar)
+        const blueGlow = ctx.createRadialGradient(730, 440, 40, 720, 460, 480);
+        blueGlow.addColorStop(0, "rgba(35, 105, 255, 0.9)");
+        blueGlow.addColorStop(0.52, "rgba(18, 52, 168, 0.6)");
+        blueGlow.addColorStop(1, "rgba(6, 8, 17, 0)");
+        ctx.fillStyle = blueGlow;
+        ctx.fillRect(320, 0, 704, 1024);
+
+        for (let j = 0; j < 14; j++) {
+          ctx.beginPath();
+          const rx = 580 + j * 26;
+          ctx.moveTo(rx, 80);
+          ctx.quadraticCurveTo(rx - 70, 460, rx + 25, 860);
+          ctx.strokeStyle = j % 2 === 0 ? "rgba(82, 156, 255, 0.55)" : "rgba(145, 200, 255, 0.3)";
+          ctx.lineWidth = 2.5 + (j % 3);
+          ctx.stroke();
+        }
+
+        // Silhueta expressiva central-esquerda
+        ctx.save();
+        ctx.fillStyle = "#161233";
+        ctx.beginPath();
+        ctx.ellipse(275, 790, 135, 195, -0.08, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "#ff4d6d";
+        ctx.lineWidth = 4;
+        ctx.stroke();
+
+        // Cabeça e contorno luminoso
+        ctx.fillStyle = "#241d59";
+        ctx.beginPath();
+        ctx.arc(265, 585, 76, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "#7aa7ff";
+        ctx.lineWidth = 3.5;
+        ctx.stroke();
+
+        // Mão erguida em introspecção
+        ctx.fillStyle = "#2f2a75";
+        ctx.beginPath();
+        ctx.roundRect(332, 575, 56, 95, 24);
+        ctx.fill();
+        ctx.strokeStyle = "#9ec0ff";
+        ctx.lineWidth = 3;
+        ctx.stroke();
+        ctx.restore();
+
+        // Textura de papel granulado
+        for (let n = 0; n < 24000; n++) {
+          const nx = Math.random() * 1024;
+          const ny = Math.random() * 1024;
+          ctx.fillStyle = n % 2 === 0 ? "rgba(255,255,255,0.05)" : "rgba(0,0,0,0.08)";
+          ctx.fillRect(nx, ny, 2, 2);
+        }
+
+        return canvas.toDataURL("image/png");
+      }
+
+      // Pinturas atmosféricas para as capelas 2 a 6
+      const [c1, c2, c3, c4] = art.palette;
+      const grad = ctx.createLinearGradient(0, 0, 1024, 1024);
+      grad.addColorStop(0, c4);
+      grad.addColorStop(0.45, c1);
+      grad.addColorStop(0.82, c2);
+      grad.addColorStop(1, c3);
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 1024, 1024);
+
+      // Auréola central luminosa
+      const halo = ctx.createRadialGradient(512, 430, 30, 512, 430, 390);
+      halo.addColorStop(0, "rgba(255, 246, 232, 0.92)");
+      halo.addColorStop(0.45, "rgba(169, 147, 255, 0.42)");
+      halo.addColorStop(1, "rgba(38, 122, 179, 0)");
+      ctx.fillStyle = halo;
+      ctx.beginPath();
+      ctx.arc(512, 430, 390, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Motivos geométricos/poéticos únicos por obra
+      ctx.save();
+      ctx.strokeStyle = "rgba(255, 246, 232, 0.72)";
+      ctx.lineWidth = 3;
+
+      if (art.id === 1) {
+        // Escada ascendente
+        for (let step = 0; step < 11; step++) {
+          const w = 260 - step * 16;
+          const y = 840 - step * 52;
+          ctx.fillStyle = `rgba(255, 246, 232, ${0.22 + step * 0.055})`;
+          ctx.fillRect(512 - w / 2, y, w, 16);
+        }
+      } else if (art.id === 2) {
+        // Ondas celestes
+        for (let wave = 0; wave < 9; wave++) {
+          ctx.beginPath();
+          const baseY = 340 + wave * 64;
+          for (let x = 80; x <= 944; x += 16) {
+            const y = baseY + Math.sin(x * 0.012 + wave) * 26;
+            if (x === 80) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+        }
+      } else if (art.id === 3) {
+        // Lanterna suspensa
+        ctx.beginPath();
+        ctx.moveTo(512, 0);
+        ctx.lineTo(512, 340);
+        ctx.stroke();
+        ctx.fillStyle = "#fff6e8";
+        ctx.beginPath();
+        ctx.arc(512, 430, 62, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (art.id === 4) {
+        // Arcos botânicos etéreos
+        for (let b = -3; b <= 3; b++) {
+          ctx.beginPath();
+          ctx.moveTo(512, 920);
+          ctx.quadraticCurveTo(512 + b * 130, 540, 512 + b * 75, 240 + Math.abs(b) * 35);
+          ctx.stroke();
+        }
+      } else {
+        // Círculos concêntricos do horizonte
+        [110, 185, 265, 345].forEach((r) => {
+          ctx.beginPath();
+          ctx.arc(512, 460, r, 0, Math.PI * 2);
+          ctx.stroke();
+        });
+      }
+      ctx.restore();
+
+      // Granulação artística fina
+      for (let i = 0; i < 18000; i++) {
+        const gx = Math.random() * 1024;
+        const gy = Math.random() * 1024;
+        ctx.fillStyle = i % 2 === 0 ? "rgba(255,246,232,0.08)" : "rgba(18,38,68,0.08)";
+        ctx.fillRect(gx, gy, 2, 2);
+      }
+
+      return canvas.toDataURL("image/png");
+    }
+
+    // =========================================================================
+    // 3. UTILITÁRIOS DE IMAGEM, OVERLAY E TELEPORTE
+    // =========================================================================
+
+    function setImageWithFallback(imgEl, candidates, fallbackDataUrl) {
+      if (!imgEl) return;
+      if (!candidates || candidates.length === 0) {
+        imgEl.onerror = null;
+        imgEl.src = fallbackDataUrl;
+        return;
+      }
+      let idx = 0;
+      const tryNext = () => {
+        if (idx < candidates.length) {
+          const nextUrl = candidates[idx++];
+          imgEl.onerror = tryNext;
+          imgEl.src = nextUrl;
+        } else {
+          imgEl.onerror = null;
+          imgEl.src = fallbackDataUrl;
+        }
+      };
+      tryNext();
+    }
+
+    // Atualiza a pintura da 1ª Capela na cena 3D e nos modais
+    function applyPurificacaoImage(dataUrl) {
+      const art = ARTWORKS[0];
+      art.customUploadedUrl = dataUrl;
+
+      const assetImg = document.getElementById("tex-art-0");
+      if (assetImg) {
+        assetImg.src = dataUrl;
+      }
+
+      const canvasPlane = document.getElementById("chapel-art-plane-0");
+      if (canvasPlane) {
+        canvasPlane.setAttribute("material", "src", dataUrl);
+      }
+
+      const modalImg = document.getElementById("modal-art-img");
+      const modalTitle = document.getElementById("modal-art-title");
+      if (modalImg && modalTitle && modalTitle.textContent === "PURIFICAÇÃO") {
+        modalImg.onerror = null;
+        modalImg.src = dataUrl;
+      }
+
+      const fullImg = document.getElementById("fullscreen-art-img");
+      if (fullImg && modalTitle && modalTitle.textContent === "PURIFICAÇÃO") {
+        fullImg.src = dataUrl;
+      }
+    }
+
+    // Seletor de arquivo local opcional para substituir a imagem da 1ª capela
+    function triggerPurificacaoFilePicker() {
+      const picker = document.createElement("input");
+      picker.type = "file";
+      picker.accept = "image/*";
+      picker.onchange = (event) => {
+        const file = event.target.files && event.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          if (e.target && e.target.result) {
+            applyPurificacaoImage(e.target.result);
+          }
+        };
+        reader.readAsDataURL(file);
+      };
+      picker.click();
+    }
+
+    // Abre o overlay detalhado ao clicar em uma capela
+    function openChapelOverlay(art) {
+      currentActiveArtwork = art;
+      const modal = document.getElementById("chapel-overlay-modal");
+      const badgeEl = document.getElementById("modal-chapel-badge");
+      const titleEl = document.getElementById("modal-art-title");
+      const subtitleEl = document.getElementById("modal-art-subtitle");
+      const imgEl = document.getElementById("modal-art-img");
+      const descEl = document.getElementById("modal-art-description");
+      const techEl = document.getElementById("modal-art-technique");
+      const yearEl = document.getElementById("modal-art-year");
+      const uploadBtn = document.getElementById("modal-upload-btn");
+      const driveLinkBtn = document.getElementById("modal-drive-link");
+
+      const assetImg = document.getElementById(`tex-art-${art.id}`);
+      const fallbackSrc = assetImg ? assetImg.src : generateArtworkPainting(art);
+
+      if (badgeEl) badgeEl.textContent = art.chapelLabel || `Capela 0${art.id + 1}`;
+      if (titleEl) titleEl.textContent = art.title;
+      if (subtitleEl) subtitleEl.textContent = art.technique;
+      if (descEl) descEl.textContent = art.description;
+      if (techEl) techEl.textContent = `Técnica: ${art.technique}`;
+      if (yearEl) yearEl.textContent = `Ano: ${art.year}`;
+
+      if (art.customUploadedUrl) {
+        imgEl.onerror = null;
+        imgEl.src = art.customUploadedUrl;
+      } else if (art.externalImageCandidates && art.externalImageCandidates.length > 0) {
+        setImageWithFallback(imgEl, art.externalImageCandidates, fallbackSrc);
+      } else {
+        imgEl.onerror = null;
+        imgEl.src = fallbackSrc;
+      }
+
+      if (driveLinkBtn) {
+        if (art.driveUrl) {
+          driveLinkBtn.href = art.driveUrl;
+          driveLinkBtn.classList.remove("hidden");
+        } else {
+          driveLinkBtn.classList.add("hidden");
+        }
+      }
+
+      if (uploadBtn) {
+        if (art.id === 0 || art.id === 1) {
+          uploadBtn.classList.remove("hidden");
+        } else {
+          uploadBtn.classList.add("hidden");
+        }
+      }
+
+      if (modal) {
+        modal.classList.remove("hidden");
+        modal.classList.add("flex");
+      }
+    }
+
+    function closeChapelOverlay() {
+      const modal = document.getElementById("chapel-overlay-modal");
+      if (modal) {
+        modal.classList.add("hidden");
+        modal.classList.remove("flex");
+      }
+      closeFullImageLightbox();
+    }
+
+    function openFullImageLightbox() {
+      if (!currentActiveArtwork) return;
+      const lightbox = document.getElementById("fullscreen-image-lightbox");
+      const fullImg = document.getElementById("fullscreen-art-img");
+      const fullTitle = document.getElementById("fullscreen-art-title");
+      const modalImg = document.getElementById("modal-art-img");
+
+      if (fullTitle) fullTitle.textContent = currentActiveArtwork.title;
+      if (fullImg && modalImg) fullImg.src = modalImg.src;
+
+      if (lightbox) {
+        lightbox.classList.remove("hidden");
+        lightbox.classList.add("flex");
+      }
+    }
+
+    function closeFullImageLightbox() {
+      const lightbox = document.getElementById("fullscreen-image-lightbox");
+      if (lightbox) {
+        lightbox.classList.add("hidden");
+        lightbox.classList.remove("flex");
+      }
+    }
+
+    // Fechar janelas com a tecla Escape
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        const lightbox = document.getElementById("fullscreen-image-lightbox");
+        if (lightbox && !lightbox.classList.contains("hidden")) {
+          closeFullImageLightbox();
+        } else {
+          closeChapelOverlay();
+        }
+      }
+    });
+
+    // Teleporte suave até o centro do salão
+    function teleportToCenter() {
+      const rig = document.getElementById("camera-rig");
+      if (rig) {
+        rig.setAttribute("position", "0 0 0");
+      }
+    }
+
+    // Teleporte até a frente de cada uma das 6 capelas
+    function teleportToChapel(index) {
+      const rig = document.getElementById("camera-rig");
+      if (!rig) return;
+      const angle = (index / ARTWORKS.length) * Math.PI * 2;
+      const viewDist = CHAPEL_RADIUS - 4.4;
+      const x = Math.sin(angle) * viewDist;
+      const z = -Math.cos(angle) * viewDist;
+      rig.setAttribute("position", `${x.toFixed(2)} 0 ${z.toFixed(2)}`);
+    }
+
+    // =========================================================================
+    // 4. CONSTRUÇÃO DA ARQUITETURA 3D (CAPELAS RETÁBULO #fff6e8 & NUVENS)
+    // =========================================================================
+
+    function createCloudClusterEntity(x, y, z, scale, cloudTexId) {
+      const cluster = document.createElement("a-entity");
+      cluster.setAttribute("position", `${x} ${y} ${z}`);
+      cluster.setAttribute("scale", `${scale} ${scale} ${scale}`);
+
+      const spheres = [
+        { pos: "-1.35 0.1 0", r: 1.05 },
+        { pos: "-0.45 0.55 0.15", r: 1.38 },
+        { pos: "0.65 0.42 -0.1", r: 1.24 },
+        { pos: "1.45 0.05 0.05", r: 0.92 }
+      ];
+
+      spheres.forEach((s) => {
+        const puff = document.createElement("a-sphere");
+        puff.setAttribute("position", s.pos);
+        puff.setAttribute("radius", s.r);
+        puff.setAttribute("segments-width", "18");
+        puff.setAttribute("segments-height", "14");
+        puff.setAttribute(
+          "material",
+          `src: #${cloudTexId}; color: #fff8eb; emissive: #267ab3; emissiveIntensity: 0.22; roughness: 0.95`
+        );
+        cluster.appendChild(puff);
+      });
+
+      // Base plana estilizada das nuvens
+      const baseDisc = document.createElement("a-cylinder");
+      baseDisc.setAttribute("position", "0 -0.45 0");
+      baseDisc.setAttribute("radius", "2.15");
+      baseDisc.setAttribute("height", "0.24");
+      baseDisc.setAttribute(
+        "material",
+        `src: #${cloudTexId}; color: #b7dcfa; emissive: #267ab3; emissiveIntensity: 0.25; roughness: 0.95`
+      );
+      cluster.appendChild(baseDisc);
+
+      return cluster;
+    }
+
+    // Constrói cada capela circular/arqueada na cor #fff6e8 inspirada no retábulo de referência
+    function buildRetableChapel(art, index, total, ivoryTexId) {
+      const angle = (index / total) * Math.PI * 2;
+      const x = Math.sin(angle) * CHAPEL_RADIUS;
+      const z = -Math.cos(angle) * CHAPEL_RADIUS;
+      const rotY = -(index / total) * 360;
+
+      const chapelRoot = document.createElement("a-entity");
+      chapelRoot.setAttribute("position", `${x.toFixed(3)} 0 ${z.toFixed(3)}`);
+      chapelRoot.setAttribute("rotation", `0 ${rotY.toFixed(2)} 0`);
+
+      const ivoryMat = `src: #${ivoryTexId}; color: #fff6e8; roughness: 0.42; metalness: 0.08`;
+      const accentMat = `src: #${ivoryTexId}; color: #f7ebd7; roughness: 0.36; metalness: 0.14`;
+
+      // Base circular da capela no piso
+      const floorPedestal = document.createElement("a-cylinder");
+      floorPedestal.setAttribute("position", "0 0.18 0");
+      floorPedestal.setAttribute("radius", "2.45");
+      floorPedestal.setAttribute("height", "0.36");
+      floorPedestal.setAttribute("segments-radial", "48");
+      floorPedestal.setAttribute("material", ivoryMat);
+      chapelRoot.appendChild(floorPedestal);
+
+      // Mísula inferior afunilada em degraus esculpidos (referência do retábulo)
+      const corbelTiers = [
+        { y: 1.52, w: 2.85, h: 0.24, d: 0.68 },
+        { y: 1.32, w: 2.35, h: 0.22, d: 0.56 },
+        { y: 1.12, w: 1.65, h: 0.22, d: 0.46 },
+        { y: 0.92, w: 1.05, h: 0.22, d: 0.38 },
+        { y: 0.72, w: 0.55, h: 0.22, d: 0.30 }
+      ];
+      corbelTiers.forEach((tier) => {
+        const box = document.createElement("a-box");
+        box.setAttribute("position", `0 ${tier.y} 0.05`);
+        box.setAttribute("width", tier.w);
+        box.setAttribute("height", tier.h);
+        box.setAttribute("depth", tier.d);
+        box.setAttribute("material", accentMat);
+        chapelRoot.appendChild(box);
+      });
+
+      // Cornija saliente principal abaixo do nicho
+      const mainCornice = document.createElement("a-box");
+      mainCornice.setAttribute("position", "0 1.72 0.12");
+      mainCornice.setAttribute("width", "3.15");
+      mainCornice.setAttribute("height", "0.22");
+      mainCornice.setAttribute("depth", "0.82");
+      mainCornice.setAttribute("material", ivoryMat);
+      chapelRoot.appendChild(mainCornice);
+
+      // Nicho interno arredondado + pintura da obra
+      const artWidth = 2.08;
+      const artHeight = 2.75;
+      const artCenterY = 3.22;
+
+      const backPanel = document.createElement("a-box");
+      backPanel.setAttribute("position", `0 ${artCenterY + 0.35} -0.14`);
+      backPanel.setAttribute("width", "2.65");
+      backPanel.setAttribute("height", "3.65");
+      backPanel.setAttribute("depth", "0.22");
+      backPanel.setAttribute("material", ivoryMat);
+      chapelRoot.appendChild(backPanel);
+
+      // Tela da obra de arte
+      const artPlane = document.createElement("a-plane");
+      artPlane.setAttribute("id", `chapel-art-plane-${art.id}`);
+      artPlane.setAttribute("position", `0 ${artCenterY} 0.02`);
+      artPlane.setAttribute("width", artWidth);
+      artPlane.setAttribute("height", artHeight);
+      artPlane.setAttribute(
+        "material",
+        `src: #tex-art-${art.id}; shader: flat; side: front`
+      );
+      chapelRoot.appendChild(artPlane);
+
+      // Duas pilastras clássicas laterais com bases e capitéis escalonados
+      [-1.18, 1.18].forEach((px) => {
+        // Base da pilastra
+        const pBase = document.createElement("a-box");
+        pBase.setAttribute("position", `${px} 1.94 0.14`);
+        pBase.setAttribute("width", "0.44");
+        pBase.setAttribute("height", "0.22");
+        pBase.setAttribute("depth", "0.44");
+        pBase.setAttribute("material", accentMat);
+        chapelRoot.appendChild(pBase);
+
+        // Fuste canelado da pilastra
+        const pShaft = document.createElement("a-box");
+        pShaft.setAttribute("position", `${px} 3.15 0.12`);
+        pShaft.setAttribute("width", "0.34");
+        pShaft.setAttribute("height", "2.22");
+        pShaft.setAttribute("depth", "0.36");
+        pShaft.setAttribute("material", ivoryMat);
+        chapelRoot.appendChild(pShaft);
+
+        // Capitel escalonado
+        const pCap1 = document.createElement("a-box");
+        pCap1.setAttribute("position", `${px} 4.34 0.15`);
+        pCap1.setAttribute("width", "0.46");
+        pCap1.setAttribute("height", "0.16");
+        pCap1.setAttribute("depth", "0.46");
+        pCap1.setAttribute("material", accentMat);
+        chapelRoot.appendChild(pCap1);
+
+        const pCap2 = document.createElement("a-box");
+        pCap2.setAttribute("position", `${px} 4.48 0.17`);
+        pCap2.setAttribute("width", "0.54");
+        pCap2.setAttribute("height", "0.14");
+        pCap2.setAttribute("depth", "0.52");
+        pCap2.setAttribute("material", ivoryMat);
+        chapelRoot.appendChild(pCap2);
+      });
+
+      // Moldura em arco concêntrico superior (duplo anel semicircular)
+      const outerArch = document.createElement("a-torus");
+      outerArch.setAttribute("position", "0 4.52 0.12");
+      outerArch.setAttribute("radius", "1.18");
+      outerArch.setAttribute("radius-tubular", "0.14");
+      outerArch.setAttribute("arc", "180");
+      outerArch.setAttribute("segments-tubular", "48");
+      outerArch.setAttribute("material", ivoryMat);
+      chapelRoot.appendChild(outerArch);
+
+      const innerArch = document.createElement("a-torus");
+      innerArch.setAttribute("position", "0 4.52 0.16");
+      innerArch.setAttribute("radius", "0.98");
+      innerArch.setAttribute("radius-tubular", "0.08");
+      innerArch.setAttribute("arc", "180");
+      innerArch.setAttribute("segments-tubular", "48");
+      innerArch.setAttribute("material", accentMat);
+      chapelRoot.appendChild(innerArch);
+
+      // Medalhão oval barroco no ápice do arco (conforme referência)
+      const medallionRing = document.createElement("a-torus");
+      medallionRing.setAttribute("position", "0 5.76 0.22");
+      medallionRing.setAttribute("scale", "0.82 1.15 1");
+      medallionRing.setAttribute("radius", "0.34");
+      medallionRing.setAttribute("radius-tubular", "0.075");
+      medallionRing.setAttribute("material", ivoryMat);
+      chapelRoot.appendChild(medallionRing);
+
+      const medallionCore = document.createElement("a-sphere");
+      medallionCore.setAttribute("position", "0 5.76 0.20");
+      medallionCore.setAttribute("scale", "0.26 0.36 0.12");
+      medallionCore.setAttribute("material", "color: #A993FF; emissive: #A993FF; emissiveIntensity: 0.55; roughness: 0.25");
+      chapelRoot.appendChild(medallionCore);
+
+      // Placa identificadora em português na base da capela
+      const plaqueBg = document.createElement("a-box");
+      plaqueBg.setAttribute("position", "0 0.44 1.95");
+      plaqueBg.setAttribute("rotation", "-22 0 0");
+      plaqueBg.setAttribute("width", "1.95");
+      plaqueBg.setAttribute("height", "0.42");
+      plaqueBg.setAttribute("depth", "0.08");
+      plaqueBg.setAttribute("material", "color: #133659; roughness: 0.4");
+      chapelRoot.appendChild(plaqueBg);
+
+      const plaqueText = document.createElement("a-text");
+      plaqueText.setAttribute("position", "0 0.45 2.0");
+      plaqueText.setAttribute("rotation", "-22 0 0");
+      plaqueText.setAttribute("value", `${index + 1}ª Capela • ${art.title}`);
+      plaqueText.setAttribute("align", "center");
+      plaqueText.setAttribute("color", "#fff6e8");
+      plaqueText.setAttribute("width", "3.4");
+      chapelRoot.appendChild(plaqueText);
+
+      // Auréola de destaque ao passar o mouse (hover)
+      const hoverHalo = document.createElement("a-ring");
+      hoverHalo.setAttribute("position", "0 0.38 0");
+      hoverHalo.setAttribute("rotation", "-90 0 0");
+      hoverHalo.setAttribute("radius-inner", "2.48");
+      hoverHalo.setAttribute("radius-outer", "2.72");
+      hoverHalo.setAttribute("material", "color: #A993FF; emissive: #A993FF; emissiveIntensity: 0.9; transparent: true; opacity: 0");
+      chapelRoot.appendChild(hoverHalo);
+
+      // Área interativa clicável cobrindo todo o retábulo da capela
+      const hitTarget = document.createElement("a-box");
+      hitTarget.setAttribute("class", "clickable");
+      hitTarget.setAttribute("position", "0 3.1 0.25");
+      hitTarget.setAttribute("width", "3.2");
+      hitTarget.setAttribute("height", "5.6");
+      hitTarget.setAttribute("depth", "0.95");
+      hitTarget.setAttribute("material", "transparent: true; opacity: 0; depthWrite: false");
+
+      const promptBox = document.getElementById("hover-prompt");
+      const promptText = document.getElementById("hover-prompt-text");
+
+      hitTarget.addEventListener("mouseenter", () => {
+        hoverHalo.setAttribute("material", "opacity", 0.85);
+        if (promptText) {
+          promptText.textContent = `✦ Clique para contemplar "${art.title}" (${art.chapelLabel})`;
+        }
+        if (promptBox) {
+          promptBox.classList.remove("opacity-0");
+          promptBox.classList.add("opacity-100");
+        }
+      });
+
+      hitTarget.addEventListener("mouseleave", () => {
+        hoverHalo.setAttribute("material", "opacity", 0);
+        if (promptBox) {
+          promptBox.classList.remove("opacity-100");
+          promptBox.classList.add("opacity-0");
+        }
+      });
+
+      hitTarget.addEventListener("click", () => {
+        openChapelOverlay(art);
+      });
+
+      chapelRoot.appendChild(hitTarget);
+      return chapelRoot;
+    }
+
+    // =========================================================================
+    // 5. INICIALIZAÇÃO DO SANTUÁRIO
+    // =========================================================================
+    function initGallery() {
+      const assetsEl = document.getElementById("gallery-assets");
+
+      // Registra textura do céu
+      const skyImg = document.createElement("img");
+      skyImg.id = "tex-cloud-sky";
+      skyImg.src = generateCloudscapeSkyTexture();
+      assetsEl.appendChild(skyImg);
+
+      // Registra textura das nuvens 3D
+      const cloud3dImg = document.createElement("img");
+      cloud3dImg.id = "tex-cloud-3d";
+      cloud3dImg.src = generate3DCloudSurfaceTexture();
+      assetsEl.appendChild(cloud3dImg);
+
+      // Registra textura de névoa no chão
+      const mistImg = document.createElement("img");
+      mistImg.id = "tex-ground-mist";
+      mistImg.src = generateMistTexture();
+      assetsEl.appendChild(mistImg);
+
+      // Registra textura granulada do piso principal
+      const floorImg = document.createElement("img");
+      floorImg.id = "tex-stone-floor";
+      floorImg.src = generateFloorTexture();
+      assetsEl.appendChild(floorImg);
+
+      // Registra textura marfim (#fff6e8) das capelas
+      const ivoryImg = document.createElement("img");
+      ivoryImg.id = "tex-carved-ivory";
+      ivoryImg.src = generateCarvedIvoryTexture();
+      assetsEl.appendChild(ivoryImg);
+
+      // Registra as 6 pinturas no <a-assets>
+      ARTWORKS.forEach((art) => {
+        const artImg = document.createElement("img");
+        artImg.id = `tex-art-${art.id}`;
+        artImg.crossOrigin = "anonymous";
+        const fallbackData = generateArtworkPainting(art);
+
+        if (art.externalImageCandidates && art.externalImageCandidates.length > 0) {
+          setImageWithFallback(artImg, art.externalImageCandidates, fallbackData);
+        } else {
+          artImg.src = fallbackData;
+        }
+        assetsEl.appendChild(artImg);
+      });
+
+      // Aplica texturas ao céu, piso e névoa
+      const skyEl = document.getElementById("cloud-sky");
+      if (skyEl) skyEl.setAttribute("material", "src: #tex-cloud-sky; shader: flat");
+
+      const floorEl = document.getElementById("main-stone-floor");
+      if (floorEl) floorEl.setAttribute("material", "src", "#tex-stone-floor");
+
+      const daisEl = document.getElementById("inner-sanctum-dais");
+      if (daisEl) daisEl.setAttribute("material", "src", "#tex-stone-floor");
+
+      const mist1 = document.getElementById("ground-mist-plane-1");
+      if (mist1) mist1.setAttribute("material", "src", "#tex-ground-mist");
+
+      const mist2 = document.getElementById("ground-mist-plane-2");
+      if (mist2) mist2.setAttribute("material", "src", "#tex-ground-mist");
+
+      // Popula os dois anéis de nuvens circulantes ao redor da galeria
+      const innerClouds = document.getElementById("circulating-clouds-inner");
+      const outerClouds = document.getElementById("circulating-clouds-outer");
+
+      for (let i = 0; i < 10; i++) {
+        const theta = (i / 10) * Math.PI * 2;
+        const r = 24 + (i % 2) * 3.5;
+        const cx = Math.cos(theta) * r;
+        const cz = Math.sin(theta) * r;
+        const cy = 2.4 + (i % 3) * 2.6;
+        const sc = 1.15 + (i % 3) * 0.35;
+        innerClouds.appendChild(createCloudClusterEntity(cx, cy, cz, sc, "tex-cloud-3d"));
+      }
+
+      for (let j = 0; j < 14; j++) {
+        const theta = (j / 14) * Math.PI * 2;
+        const r = 36 + (j % 3) * 4.5;
+        const cx = Math.cos(theta) * r;
+        const cz = Math.sin(theta) * r;
+        const cy = 5.5 + (j % 4) * 3.2;
+        const sc = 1.7 + (j % 3) * 0.45;
+        outerClouds.appendChild(createCloudClusterEntity(cx, cy, cz, sc, "tex-cloud-3d"));
+      }
+
+      // Constrói e posiciona as 6 capelas circulares no salão
+      const chapelsContainer = document.getElementById("chapels-container");
+      ARTWORKS.forEach((art, idx) => {
+        const chapel = buildRetableChapel(art, idx, ARTWORKS.length, "tex-carved-ivory");
+        chapelsContainer.appendChild(chapel);
+      });
+    }
+
+    window.addEventListener("DOMContentLoaded", initGallery);
+  </script>
+</body>
+</html>
